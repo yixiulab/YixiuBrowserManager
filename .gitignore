@@ -1,0 +1,41 @@
+# 依赖与构建产物
+node_modules/
+dist/
+dist-quality/
+out/
+release/
+
+# 本地数据与浏览器 Profile（绝不入库）
+data/
+verify-data/
+profiles/
+*.enc
+key.bin
+.secret-key
+store.json
+
+# 备份与验证残留
+backups/
+*.bak
+*.bak-*
+*-shot-*.png
+ui-shot*.png
+verify*-shot*.png
+portable-shot*.png
+
+# 密钥与凭据
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+credentials*.json
+*token*.txt
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log

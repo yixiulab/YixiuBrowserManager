@@ -1,0 +1,39 @@
+{
+  "description": "浏览器管家 - 指纹浏览器环境管理器",
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^24.13.3"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "main": "src/main.js",
+  "name": "browser-manager",
+  "scripts": {
+    "check": "node --check src/core.js && node --check src/main.js && node --check src/preload.js && node --check src/sync-core.js && node --check src/heal.js && node --check src/sync-heal-service.js && node --check src/proxy-bridge.js && node --check renderer/app.js && node --check renderer/i18n.js && node --check src/secret-store.js && node --check src/cft-manager.js && node --check src/sync-target.js && node --check src/updater.js && node --check src/group-control.js && node --check src/ws-client.js && node --check src/thumbnail.js",
+    "start": "electron .",
+    "test": "node --test test/core.test.js test/quality.test.js test/sync-heal.test.js test/sync-heal-service.test.js test/i18n.test.js test/wiring.test.js test/proxy-bridge.test.js test/secret-cft.test.js test/sync-target-updater.test.js test/group-control.test.js test/ws-thumbnail.test.js test/stage6.test.js",
+    "dist": "electron-builder --win zip"
+  },
+  "version": "0.6.0",
+  "build": {
+    "appId": "com.yixiu.browser-manager",
+    "productName": "浏览器管家",
+    "files": [
+      "src/**",
+      "renderer/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "zip",
+      "artifactName": "BrowserManager-${version}-win-x64.zip",
+      "signAndEditExecutable": false
+    },
+    "linux": {
+      "target": "dir"
+    },
+    "directories": {
+      "output": "dist"
+    }
+  }
+}

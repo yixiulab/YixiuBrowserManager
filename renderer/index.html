@@ -1,0 +1,156 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>浏览器管家 · 环境列表</title><link rel="stylesheet" href="style.css"></head><body>
+<aside><div class="logo">浏览器<span>管家</span></div><nav>
+<a class="on" href="#" id="navEnv">环境</a><a href="#" id="navProxy">代理</a><a href="#" id="navWin">窗口</a>
+<a href="#" id="navSync">同步</a><a href="#" id="navVault">保险库</a><a href="#" id="navSettings">设置</a></nav>
+<div class="side-foot" id="sideFoot">本机环境管理<br>一账号一独立浏览器</div></aside>
+<main id="envView">
+<div class="top"><h1>环境列表</h1>
+<button class="btn" id="btnNew">+ 新建环境</button>
+<button class="btn ghost" id="btnBatchOpen">批量启动</button>
+<button class="btn ghost" id="btnBatchStop">批量关闭</button>
+<button class="btn ghost" id="btnTile">窗口平铺</button>
+<input class="search" id="search" placeholder="搜索编号 / 名称 / 账号 / 代理 IP">
+<select id="groupFilter"><option value="">全部分组</option></select>
+<select id="statusFilter"><option value="">全部状态</option>
+<option value="running">运行中</option><option value="logged_in">已登录</option>
+<option value="healing">掉线自愈中</option><option value="needs_verify">需真人验证</option>
+<option value="stopped">未启动</option></select>
+</div>
+<div class="stats" id="stats"></div>
+<div class="msg" id="msg"></div>
+<table><thead><tr>
+<th><input type="checkbox" id="checkAll"></th><th>编号</th><th>环境名称</th><th>账号平台</th>
+<th>分组</th><th>代理地区 / IP</th><th>状态</th><th>最近打开</th><th>操作</th>
+</tr></thead><tbody id="rows"></tbody></table>
+<div class="pager"><span id="pagerInfo"></span>
+<span><button class="pg" id="prevPage">‹ 上一页</button>
+<button class="pg" id="nextPage">下一页 ›</button></span></div>
+</main>
+
+
+<main id="winView" style="display:none">
+<div class="top"><h1>已开窗口</h1>
+<button class="btn" id="btnTileOpen">平铺全部窗口</button>
+<button class="btn ghost" id="btnWinRefresh">刷新</button>
+<button class="btn" id="btnGroupStart">群控同步：首个为主窗</button>
+<button class="btn ghost" id="btnGroupStop">停止群控</button>
+<button class="btn ghost" id="btnThumbWall">缩略图墙</button>
+<label class="hint"><input type="checkbox" id="chkHumanDelay"> <span id="lblHumanDelay">真人节奏·随机延迟</span></label>
+<label class="hint"><input type="checkbox" id="chkHumanTraj"> <span id="lblHumanTraj">真人节奏·鼠标轨迹</span></label></div>
+<div class="hint" id="groupState">群控未启动。先启动至少 2 个环境，再点群控同步，主窗点击/输入/滚动镜像到子窗。</div>
+<div class="msg" id="winMsg"></div>
+<div id="thumbWall" class="thumb-wall" style="display:none"></div>
+<table><thead><tr><th>编号</th><th>环境名称</th><th>账号平台</th><th>状态</th>
+<th>最近打开</th><th>操作</th></tr></thead><tbody id="winRows"></tbody></table>
+</main>
+
+<main id="syncView" style="display:none">
+<div class="top"><h1>同步中心</h1>
+<button class="btn ghost" id="btnSyncRefresh">刷新</button></div>
+<div class="msg" id="syncMsg"></div>
+<div class="hint" id="syncDirInfo"></div>
+<table><thead><tr><th data-i18n="env.colId">编号</th><th data-i18n="env.colName">环境名称</th><th data-i18n="env.colStatus">状态</th><th data-i18n="sync.colHeal">自愈状态</th><th data-i18n="sync.colVersion">同步版本</th><th data-i18n="sync.colLease">租约</th><th data-i18n="env.colActions">操作</th></tr></thead>
+<tbody id="syncRows"></tbody></table>
+</main>
+<main id="vaultView" style="display:none">
+<div class="top"><h1>保险库绑定</h1></div>
+<div class="hint">只显示环境绑定的保险库条目编号，密码永不进本应用；掉线重登由保险库 runner 本机填入，命中验证立即红灯停手。</div>
+<table><thead><tr><th data-i18n="env.colId">编号</th><th data-i18n="env.colName">环境名称</th><th data-i18n="env.colPlatform">账号平台</th><th data-i18n="vault.colEntry">保险库条目</th><th data-i18n="vault.colAutoHeal">自动自愈</th><th data-i18n="env.colStatus">状态</th><th data-i18n="env.colActions">操作</th></tr></thead>
+<tbody id="vaultRows"></tbody></table>
+</main>
+<main id="settingsView" style="display:none">
+<div class="top"><h1>设置</h1></div>
+<div class="msg" id="settingsMsg"></div>
+<form id="settingsForm" class="settings-form">
+<label><span data-i18n="settings.language">界面语言</span><select name="language"><option value="zh">中文</option>
+<option value="en">English</option><option value="it">Italiano</option></select></label>
+<label><span data-i18n="settings.syncDirHint">同步目录</span><input name="syncDir" placeholder="留空用数据目录/sync"></label>
+<label><span data-i18n="settings.passphraseLabel">同步口令</span><input name="syncPassphrase" type="password" autocomplete="new-password" placeholder="留空不改"></label>
+<div class="hint" id="passphraseState"></div>
+<label><span data-i18n="settings.runnerCmd">保险库 runner 命令</span><input name="runnerCommand" placeholder="如 node"></label>
+<label><span data-i18n="settings.runnerArgs">runner 参数</span><input name="runnerArgs" placeholder="如 C:\MuseTest\vault-runner\relogin.js"></label>
+<label>同步目标类型<select name="syncTargetType"><option value="local">本机目录</option>
+<option value="nas">NAS 共享</option><option value="vps-sftp">执行机 VPS SFTP</option></select></label>
+<label>更新仓库（owner/name，留空不查 GitHub）<input name="updateRepo" placeholder="如 owner/browser-manager"></label>
+<div class="dlg-btns"><button type="submit" class="btn" data-i18n="settings.save">保存设置</button>
+<button type="button" class="btn ghost" id="btnSyncTargetTest">同步目录连通测试</button>
+<button type="button" class="btn ghost" id="btnCft">下载/校验锁定版浏览器</button>
+<button type="button" class="btn ghost" id="btnUpdateCheck">检查更新</button>
+<button type="button" class="btn ghost" id="btnUpdateImport">导入本地更新包</button></div>
+<div class="hint" id="cftState"></div>
+</form>
+</main>
+<div id="batchBar" style="display:none">
+<span id="batchCount"></span>
+<button class="btn" id="bbOpen">批量启动</button>
+<button class="btn ghost" id="bbTile">启动并平铺</button>
+<button class="btn ghost" id="bbStop">批量关闭</button>
+<button class="btn ghost" id="bbClear">取消选择</button>
+</div>
+
+<main id="proxyView" style="display:none">
+<div class="top"><h1>代理管理</h1>
+<button class="btn" id="btnNewProxy">+ 添加代理</button>
+<button class="btn ghost" id="btnCheckAllProxy">全部测活</button>
+<button class="btn ghost" id="btnImportProxy">批量导入</button></div>
+<div class="msg" id="proxyMsg"></div>
+<table><thead><tr><th>编号</th><th>类型</th><th>地址</th><th>地区</th>
+<th>健康</th><th>延迟</th><th>最近检测</th><th>操作</th></tr></thead>
+<tbody id="proxyRows"></tbody></table>
+</main>
+<dialog id="proxyDialog"><form method="dialog" id="proxyForm">
+<h2>添加代理</h2>
+<label>类型<select name="type"><option value="http">HTTP</option>
+<option value="socks5">SOCKS5</option></select></label>
+<label>地址<input name="host" placeholder="代理 IP / 域名" required></label>
+<label>端口<input name="port" type="number" required></label>
+<label>地区<input name="region" placeholder="如 美国"></label>
+<label>账号<input name="username" autocomplete="off"></label>
+<label>密码<input name="password" type="password" autocomplete="new-password"></label>
+<div class="dlg-btns"><button type="button" class="btn ghost" id="proxyCancel">取消</button>
+<button type="submit" class="btn">保存</button></div>
+</form></dialog>
+<dialog id="importDialog"><form method="dialog" id="importForm">
+<h2>批量导入代理</h2>
+<p class="hint">每行一条，支持：socks5://账号:密码@地址:端口、地址:端口、地址:端口:账号:密码|地区、地址,端口,账号,密码,地区,类型</p>
+<textarea id="importText" rows="10" placeholder="socks5://user:pass@1.2.3.4:1080"></textarea>
+<div id="importResult" class="hint"></div>
+<div class="dlg-btns"><button type="button" class="btn ghost" id="importCancel">取消</button>
+<button type="submit" class="btn">导入</button></div>
+</form></dialog>
+<div id="drawerMask" style="display:none"></div>
+<aside id="drawer" style="display:none"><form id="envForm">
+<h2 id="dlgTitle">新建环境</h2>
+<label>环境名称<input name="name" placeholder="如 TK-01"></label>
+<label>账号平台<input name="platform" placeholder="如 TikTok / YouTube / Facebook"></label>
+<label>分组<input name="group" placeholder="默认分组"></label>
+<label>启动网址<input name="startUrl" placeholder="about:blank"></label>
+<fieldset><legend>代理（留空 = 本地直连）</legend>
+<label>类型<select name="proxyType"><option value="http">HTTP</option>
+<option value="socks5">SOCKS5</option></select></label>
+<label>地址<input name="proxyHost" placeholder="代理 IP / 域名"></label>
+<label>端口<input name="proxyPort" type="number" placeholder="8080"></label>
+<label>地区<input name="proxyRegion" placeholder="如 美国"></label>
+<label>账号<input name="proxyUser" autocomplete="off"></label>
+<label>密码<input name="proxyPass" type="password" autocomplete="new-password"></label>
+<button type="button" class="btn ghost" id="btnProbe">测试代理</button>
+<span id="probeResult"></span></fieldset>
+<fieldset><legend>指纹对齐（留空按代理地区自动）</legend>
+<label>时区<input name="fpTimezone" placeholder="如 America/New_York"></label>
+<label>语言<input name="fpLanguage" placeholder="如 en-US"></label>
+<label>窗口宽<input name="fpWidth" type="number" placeholder="1920"></label>
+<label>窗口高<input name="fpHeight" type="number" placeholder="1080"></label>
+<label>User-Agent（留空用浏览器默认）<input name="fpUA" placeholder=""></label></fieldset>
+<fieldset><legend data-i18n="drawer.syncLegend">同步 / 保险库 / 自愈</legend>
+<label>保险库条目 ID<input name="vaultEntryId" placeholder="如 9（只存编号，不存密码）"></label>
+<label>同步源（localStorage 白名单，空格分隔）<input name="syncOrigins" placeholder="https://www.tiktok.com"></label>
+<label>锚定出口 IP（漂移阻断，留空不强制）<input name="anchorExitIp" placeholder="如 1.2.3.4"></label>
+<label class="check"><input type="checkbox" name="autoHeal" checked> 掉线自动重登自愈（硬限 2 次，验证红灯停）</label></fieldset>
+<fieldset><legend>主宿主机锚定</legend>
+<div class="hint" id="homeInfo">新建环境默认锚定本机</div>
+<button type="button" class="btn ghost" id="btnSetHome">设为锚定本机</button></fieldset>
+<div class="dlg-btns"><button type="button" class="btn ghost" id="dlgCancel">取消</button>
+<button type="submit" class="btn">保存</button></div>
+</form></aside>
+<script src="i18n.js"></script><script src="app.js"></script></body></html>
