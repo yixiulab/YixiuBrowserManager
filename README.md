@@ -75,9 +75,8 @@ npm test           # 核心逻辑测试（环境/代理探测/平铺/启停）
 
 ## 仓库与发布
 
-- 源码仓库（私有）：https://github.com/yixiulab/YixiuBrowserManager
+- 源码仓库（公开）：https://github.com/yixiulab/YixiuBrowserManager
 - 发布：GitHub Release 附 Windows zip 与 SHA256SUMS.txt；应用内自动更新
-  默认检查该仓库 Release（设置页可改 updateRepo）。仓库为私有时，未登录
-  的更新检查会被 GitHub 拒绝（404），需登录下载或改走本地更新包导入。
+  默认检查该仓库 Release（设置页可改 updateRepo）。仓库已转公开，未登录即可检查更新与下载 Release。
 - 出包：`npm run dist`（electron-builder win zip，未签名，SmartScreen
   首次运行需手动放行）。
