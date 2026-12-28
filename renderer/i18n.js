@@ -1,6 +1,6 @@
 'use strict';
 /*
- * 浏览器管家三语词典（zh 源文案 / en / it）
+ * 指纹浏览器管家三语词典（zh 源文案 / en / it）
  * 浏览器：window.I18N = { dict, t, LANGS }
  * Node：  const { dict, t, LANGS } = require('./i18n.js')
  * 用法：  t('zh', 'batch.selected', { count: 3 }) -> '已选 3 个环境'
@@ -13,10 +13,10 @@ const LANGS = ['zh', 'en', 'it'];
 
 const ROWS = [
   // ---- 应用 / 侧栏 ----
-  ['app.title', '浏览器管家 · 环境列表', 'Browser Manager · Environments', 'Gestore Browser · Ambienti'],
-  ['app.name', '浏览器管家', 'Browser Manager', 'Gestore Browser'],
-  ['app.logoMain', '浏览器', 'Browser', 'Gestore'],
-  ['app.logoSub', '管家', 'Manager', 'Browser'],
+  ['app.title', '指纹浏览器管家 · 环境列表', 'Fingerprint Browser Manager · Environments', 'Fingerprint Browser Manager · Ambienti'],
+  ['app.name', '指纹浏览器管家', 'Fingerprint Browser Manager', 'Fingerprint Browser Manager'],
+  ['app.logoMain', '指纹浏览器', 'Fingerprint', 'Fingerprint'],
+  ['app.logoSub', '管家', 'Browser Manager', 'Browser Manager'],
   ['app.sideFoot', '本机环境管理', 'Local environment management', 'Gestione ambienti locali'],
   ['app.sideFootSub', '一账号一独立浏览器', 'One account, one isolated browser', 'Un account, un browser isolato'],
   ['app.thisMachine', '本机：{name}', 'This machine: {name}', 'Questo computer: {name}'],

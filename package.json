@@ -1,5 +1,5 @@
 {
-  "description": "浏览器管家 - 指纹浏览器环境管理器",
+  "description": "指纹浏览器管家 - 指纹浏览器环境管理器",
   "devDependencies": {
     "electron": "^33.2.0",
     "electron-builder": "^24.13.3"
@@ -15,22 +15,24 @@
     "test": "node --test test/core.test.js test/quality.test.js test/sync-heal.test.js test/sync-heal-service.test.js test/i18n.test.js test/wiring.test.js test/proxy-bridge.test.js test/secret-cft.test.js test/sync-target-updater.test.js test/group-control.test.js test/ws-thumbnail.test.js test/stage6.test.js",
     "dist": "electron-builder --win zip"
   },
-  "version": "0.6.0",
+  "version": "0.6.1",
   "build": {
     "appId": "com.yixiu.browser-manager",
-    "productName": "浏览器管家",
+    "productName": "指纹浏览器管家",
     "files": [
       "src/**",
       "renderer/**",
+      "build/icon.png",
       "package.json"
     ],
     "win": {
       "target": "zip",
-      "artifactName": "BrowserManager-${version}-win-x64.zip",
-      "signAndEditExecutable": false
+      "artifactName": "FingerprintBrowserManager-${version}-win-x64.zip",
+      "icon": "build/icon.ico"
     },
     "linux": {
-      "target": "dir"
+      "target": "dir",
+      "icon": "build/icon.png"
     },
     "directories": {
       "output": "dist"

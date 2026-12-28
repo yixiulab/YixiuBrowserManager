@@ -1,5 +1,5 @@
 'use strict';
-// 浏览器管家 · 掉线检测与保险库自动重登自愈（加速线A，老师 8 状态机）
+// 指纹浏览器管家 · 掉线检测与保险库自动重登自愈（加速线A，老师 8 状态机）
 // IDLE → PREFLIGHT → LAUNCHING → ONLINE_HEALTHY → SESSION_SUSPECT
 //      → AUTO_RELOGIN → NEED_HUMAN（红灯停手）/ HEALED → ONLINE_HEALTHY
 // 铁律：自动重登硬限连续 2 次；命中验证码/滑块/短信/Checkpoint 立即停手

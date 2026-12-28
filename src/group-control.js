@@ -1,5 +1,5 @@
 'use strict';
-// 浏览器管家 v1.1 原型 · 群控同步操作（主窗操作镜像到子窗）
+// 指纹浏览器管家 v1.1 原型 · 群控同步操作（主窗操作镜像到子窗）
 // 独立新模块，不改现有文件；主线整合时：
 //   const gc = new GroupController({ delayRange: [30, 180] });
 //   gc.setMaster(masterEnvId, browserManager.cdpPortFor(masterEnvId));

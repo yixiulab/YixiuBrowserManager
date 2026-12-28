@@ -1,5 +1,5 @@
 'use strict';
-// 浏览器管家 · 自动更新（第四阶段子任务B）
+// 指纹浏览器管家 · 自动更新（第四阶段子任务B）
 // 仓库归属未定：以「本地更新包导入」为主，GitHub Release 检查为可选
 // （repo 配置为空时直接跳过，不发任何请求）。
 // 纯 Node、零依赖（zip 用 zlib + 中央目录解析手写，不引第三方包）。
@@ -15,7 +15,8 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 
 const DEFAULT_PACKAGE_NAME = 'browser-manager';
-const DEFAULT_EXE_NAME = '浏览器管家.exe';
+const DEFAULT_EXE_NAME = '指纹浏览器管家.exe';
+const LEGACY_EXE_NAME = '浏览器管家.exe'; // v0.6.0 及以前的旧名，更新替换时清掉
 
 // ---------- 版本比较（semver 核心 + 预发布） ----------
 // parseVersion('v1.2.3-beta.1+build') -> {major,minor,patch,prerelease:['beta','1']}；不合法返回 null。
@@ -340,7 +341,7 @@ function buildReplaceScript({ platform, payloadRoot, installDir, exeName, logPat
     const log = logPath || path.win32.join(installDir, 'update-apply.log');
     const content = [
       '@echo off',
-      'rem 浏览器管家更新替换脚本：由 updater 生成，程序退出后执行，勿手动提前运行',
+      'rem 指纹浏览器管家更新替换脚本：由 updater 生成，程序退出后执行，勿手动提前运行',
       'setlocal',
       `set "PAYLOAD=${payloadRoot}"`,
       `set "INSTALL=${installDir}"`,
@@ -363,6 +364,7 @@ function buildReplaceScript({ platform, payloadRoot, installDir, exeName, logPat
       '  echo [%date% %time%] UPDATE FAILED, see log >> "%LOG%"',
       '  exit /b 1',
       ')',
+      `del "%INSTALL%\\${LEGACY_EXE_NAME}" 2>nul`,
       'echo [%date% %time%] update done, restarting... >> "%LOG%"',
       `start "" "%INSTALL%\\${exe}"`,
       'endlocal',
@@ -374,7 +376,7 @@ function buildReplaceScript({ platform, payloadRoot, installDir, exeName, logPat
   const log = logPath || path.posix.join(installDir, 'update-apply.log');
   const content = [
     '#!/bin/sh',
-    '# 浏览器管家更新替换脚本：由 updater 生成，程序退出后执行，勿手动提前运行',
+    '# 指纹浏览器管家更新替换脚本：由 updater 生成，程序退出后执行，勿手动提前运行',
     `PAYLOAD=${JSON.stringify(payloadRoot)}`,
     `INSTALL=${JSON.stringify(installDir)}`,
     `LOG=${JSON.stringify(log)}`,
@@ -455,7 +457,7 @@ async function applyLocalUpdate(pkgPath, opts = {}) {
 
   const steps = [
     `更新包 v${validation.version} 已校验并解压到暂存目录：${stagingDir}`,
-    '当前运行中的程序未被改动；请先正常退出浏览器管家（脚本也会等进程退出）',
+    '当前运行中的程序未被改动；请先正常退出指纹浏览器管家（脚本也会等进程退出）',
     platform === 'win32'
       ? `退出后运行替换脚本：${scriptPath}（自动覆盖安装目录、保留 data/profiles、完成后自动重启）`
       : `退出后运行替换脚本：sh ${scriptPath}（自动覆盖安装目录、保留 data/profiles），再手动启动新版`,
@@ -479,4 +481,6 @@ module.exports = {
   sha256File,
   sha256Buffer,
   DEFAULT_PACKAGE_NAME,
+  DEFAULT_EXE_NAME,
+  LEGACY_EXE_NAME,
 };

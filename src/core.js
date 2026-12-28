@@ -1,5 +1,5 @@
 'use strict';
-// 浏览器管家核心层：环境存储 / 代理探测 / 浏览器启动关闭 / 窗口平铺
+// 指纹浏览器管家核心层：环境存储 / 代理探测 / 浏览器启动关闭 / 窗口平铺
 // 纯 Node 实现，Electron 主进程与命令行验证共用同一套逻辑。
 const fs = require('fs');
 const path = require('path');

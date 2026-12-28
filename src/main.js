@@ -55,7 +55,7 @@ function makeSyncHeal() {
     cdpPortFor: env => manager.cdpPortFor(env.id),
     notify: (env, state, detail) => {
       if (Notification.isSupported()) {
-        new Notification({ title: `浏览器管家：${env.name} 需真人处理`,
+        new Notification({ title: `指纹浏览器管家：${env.name} 需真人处理`,
           body: detail || state }).show();
       }
       if (win && !win.isDestroyed()) {
@@ -68,7 +68,8 @@ function makeSyncHeal() {
 function createWindow() {
   win = new BrowserWindow({
     width: 1400, height: 880, minWidth: 1000, minHeight: 640,
-    backgroundColor: '#0f1420', title: '浏览器管家',
+    backgroundColor: '#0f1420', title: '指纹浏览器管家',
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, nodeIntegration: false },
   });

@@ -1,5 +1,5 @@
 'use strict';
-// 浏览器管家 v0.3.0 · 同步/自愈服务层（并行线，主线整合 main/renderer/core 字段）
+// 指纹浏览器管家 v0.3.0 · 同步/自愈服务层（并行线，主线整合 main/renderer/core 字段）
 // 把 sync-core（E2EE 同步包 + 租约锁 + CDP 导出/注入）与 heal（8 状态机 +
 // 保险库 runner）组装成主进程可直接挂 IPC 的服务：
 //   设置（同步目录/口令只报有无）· push/pull/rollback · 租约状态/强制接管
