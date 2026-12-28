@@ -15,7 +15,7 @@
     "test": "node --test test/core.test.js test/quality.test.js test/sync-heal.test.js test/sync-heal-service.test.js test/i18n.test.js test/wiring.test.js test/proxy-bridge.test.js test/secret-cft.test.js test/sync-target-updater.test.js test/group-control.test.js test/ws-thumbnail.test.js test/stage6.test.js",
     "dist": "electron-builder --win zip"
   },
-  "version": "0.6.1",
+  "version": "0.6.2",
   "build": {
     "appId": "com.yixiu.browser-manager",
     "productName": "指纹浏览器管家",
@@ -28,7 +28,8 @@
     "win": {
       "target": "zip",
       "artifactName": "FingerprintBrowserManager-${version}-win-x64.zip",
-      "icon": "build/icon.ico"
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
     },
     "linux": {
       "target": "dir",
@@ -36,6 +37,12 @@
     },
     "directories": {
       "output": "dist"
-    }
+    },
+    "extraFiles": [
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      }
+    ]
   }
 }
