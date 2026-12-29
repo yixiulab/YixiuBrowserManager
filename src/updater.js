@@ -447,16 +447,19 @@ async function applyLocalUpdate(pkgPath, opts = {}) {
   }
   const platform = opts.platform || process.platform;
   const installDir = path.resolve(opts.installDir);
+  // staging 每次用全新目录：旧残留被杀毒/索引占用时 rmdir 会 ENOTEMPTY，
+  // 绝不能让残留目录挡住更新（用户实测 v0.6.8 更新失败）。
   const stagingDir = opts.stagingDir
     ? path.resolve(opts.stagingDir)
-    : path.join(path.dirname(installDir), `.bm-update-staging-${validation.version}`);
+    : path.join(path.dirname(installDir),
+        `.bm-update-staging-${validation.version}-${Date.now().toString(36)}`);
   if (stagingDir === installDir || stagingDir.startsWith(installDir + path.sep)) {
     return { ok: false, version: validation.version, validation,
       error: 'staging 目录不能位于安装目录内', steps: [] };
   }
 
   // staging 全新重建（只删自己命名的 staging 目录）
-  await fs.promises.rm(stagingDir, { recursive: true, force: true });
+  await fs.promises.rm(stagingDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch(() => {});
   await fs.promises.mkdir(stagingDir, { recursive: true });
 
   if (validation.kind === 'zip') {
