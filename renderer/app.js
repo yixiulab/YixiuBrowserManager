@@ -47,6 +47,21 @@ function applyLang(lang) {
   refresh();
 }
 const checked = new Set();
+// 应用内确认框：原生 confirm 在 Electron 里会让窗口失去键盘焦点，
+// 之后新建/编辑抽屉的输入框打不进字（用户实测），一律改用这个。
+function askConfirm(text) {
+  return new Promise(resolve => {
+    const mask = $('#confirmMask');
+    $('#confirmText').textContent = text;
+    mask.style.display = 'flex';
+    const done = v => { mask.style.display = 'none'; resolve(v); };
+    $('#confirmYes').onclick = () => done(true);
+    $('#confirmNo').onclick = () => done(false);
+    mask.onclick = e => { if (e.target === mask) done(false); };
+    $('#confirmYes').focus();
+  });
+}
+
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c =>
@@ -119,12 +134,12 @@ async function rowAction(b) {
     if (b.dataset.act === 'open') {
       const r = await window.api.launch(id);
       if (r && r.ok === false && r.code === 'NON_HOME_HOST') {
-        if (confirm(r.error)) await window.api.launch(id, true);
+        if (await askConfirm(r.error)) await window.api.launch(id, true);
       }
     }
     if (b.dataset.act === 'stop') await window.api.stop(id);
     if (b.dataset.act === 'copy') await window.api.copy(id);
-    if (b.dataset.act === 'del' && confirm('确定删除这个环境？登录数据目录保留，可手动清理。')) {
+    if (b.dataset.act === 'del' && await askConfirm('确定删除这个环境？登录数据目录保留，可手动清理。')) {
       checked.delete(id); await window.api.remove(id);
     }
     if (b.dataset.act === 'edit') return openDialog(id);
@@ -210,6 +225,8 @@ async function openDialog(id) {
   }
   $('#drawer').style.display = 'block';
   $('#drawerMask').style.display = 'block';
+  window.focus();
+  setTimeout(() => { const n = $('#envForm').name; if (n) { n.focus(); n.select(); } }, 60);
 }
 
 $('#btnNew').onclick = () => openDialog(null);
@@ -256,7 +273,7 @@ async function batch(tile) {
   showMsg('');
   let rs = await window.api.batchLaunch([...checked], tile);
   const nonHome = rs.filter(r => !r.ok && r.code === 'NON_HOME_HOST');
-  if (nonHome.length && confirm(
+  if (nonHome.length && await askConfirm(
       `${nonHome.length} 个环境的主宿主机不是本机，在非主宿主机启动可能触发风控/会话吊销，确认继续？`)) {
     const retry = await window.api.batchLaunch(nonHome.map(r => r.id), tile, true);
     rs = rs.filter(r => r.ok || r.code !== 'NON_HOME_HOST').concat(retry);
@@ -306,7 +323,7 @@ async function refreshProxies() {
     b.textContent = '测中…'; await window.api.proxyCheck(+b.dataset.proxyCheck); refreshProxies();
   });
   document.querySelectorAll('[data-proxy-del]').forEach(b => b.onclick = async () => {
-    if (confirm('确定删除这个代理？')) { await window.api.proxyRemove(+b.dataset.proxyDel); refreshProxies(); }
+    if (await askConfirm('确定删除这个代理？')) { await window.api.proxyRemove(+b.dataset.proxyDel); refreshProxies(); }
   });
 }
 function switchView(proxy) {
@@ -486,8 +503,8 @@ async function refreshSync() {
   document.querySelectorAll('[data-heal-patrol]').forEach(b => b.onclick = () =>
     act(b, () => window.api.healPatrol(+b.dataset.healPatrol),
       d => `巡检完成：${d.state}${d.healed ? '（已自愈）' : ''}`));
-  document.querySelectorAll('[data-sync-force]').forEach(b => b.onclick = () => {
-    if (confirm('强制接管租约？另一台机器可能正在用这个环境，双开有吊销风险。')) {
+  document.querySelectorAll('[data-sync-force]').forEach(b => b.onclick = async () => {
+    if (await askConfirm('强制接管租约？另一台机器可能正在用这个环境，双开有吊销风险。')) {
       act(b, () => window.api.syncForceTakeover(+b.dataset.syncForce), () => '已强制接管');
     }
   });
