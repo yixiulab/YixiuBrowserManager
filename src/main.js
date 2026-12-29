@@ -219,7 +219,14 @@ app.whenReady().then(() => {
   ipcMain.handle('update:check', wrap(() =>
     updater.checkGithubRelease(store.getSettings().updateRepo || 'yixiulab/YixiuBrowserManager', app.getVersion())));
   // 一键自动更新：查新版 -> 下载 Release 包 -> SHA256 校验 -> staging -> 替换脚本自动跑 -> 退出重启
+  let updateApplying = false;
   ipcMain.handle('update:applyOnline', wrap(async () => {
+    if (updateApplying) throw new Error('更新正在进行，请等它自动重启，不要重复点');
+    updateApplying = true;
+    try { return await applyOnlineUpdate(); }
+    finally { updateApplying = false; }
+  }));
+  async function applyOnlineUpdate() {
     const progress = (stage, percent) => {
       if (win && !win.isDestroyed()) win.webContents.send('update:progress', { stage, percent });
     };
@@ -247,9 +254,9 @@ app.whenReady().then(() => {
     } else {
       spawn('sh', [applied.scriptPath], { detached: true, stdio: 'ignore' }).unref();
     }
-    setTimeout(() => app.quit(), 800);
+    setTimeout(() => app.exit(0), 800); // exit 强制退出，quit 可能被子进程挂住导致替换脚本等不到
     return { applying: true, version: dl.version };
-  }));
+  }
   ipcMain.handle('update:importLocal', wrap(async pkgPath => {
     const { dialog } = require('electron');
     let target = pkgPath;

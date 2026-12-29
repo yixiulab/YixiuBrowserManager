@@ -390,7 +390,7 @@ function buildReplaceScript({ platform, payloadRoot, installDir, exeName, logPat
       'Write-Log "waiting for app exit..."',
       'Start-Sleep -Seconds 3',
       '$exePath = Join-Path $Install $ExeName',
-      'for ($i = 0; $i -lt 15; $i++) {',
+      'for ($i = 0; $i -lt 60; $i++) {',
       '  $running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exePath }',
       '  if (-not $running) { break }',
       '  Start-Sleep -Seconds 2',
@@ -451,8 +451,8 @@ async function applyLocalUpdate(pkgPath, opts = {}) {
   // 绝不能让残留目录挡住更新（用户实测 v0.6.8 更新失败）。
   const stagingDir = opts.stagingDir
     ? path.resolve(opts.stagingDir)
-    : path.join(path.dirname(installDir),
-        `.bm-update-staging-${validation.version}-${Date.now().toString(36)}`);
+    : path.join(require('os').tmpdir(),
+        `bm-update-staging-${validation.version}-${Date.now().toString(36)}`);
   if (stagingDir === installDir || stagingDir.startsWith(installDir + path.sep)) {
     return { ok: false, version: validation.version, validation,
       error: 'staging 目录不能位于安装目录内', steps: [] };
