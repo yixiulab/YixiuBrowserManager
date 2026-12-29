@@ -227,6 +227,23 @@ function locatePackageJson(names) {
   return null;
 }
 
+// 打包版 zip（electron-builder）根目录没有 package.json，只有 exe + resources/app.asar。
+// 定位这种包：找 exe 条目，其同级必须有 resources/app.asar。
+function locatePackagedApp(names) {
+  const norm = names.map((n) => n.replace(/\\/g, '/'));
+  for (const exeName of [DEFAULT_EXE_NAME, LEGACY_EXE_NAME]) {
+    const hit = norm.find((n) => n === exeName || n.endsWith('/' + exeName));
+    if (!hit) continue;
+    const rootPrefix = hit.slice(0, hit.length - exeName.length);
+    if (norm.includes(`${rootPrefix}resources/app.asar`)) return { rootPrefix, exeName };
+  }
+  return null;
+}
+function versionFromFileName(p) {
+  const m = String(p || '').match(/(\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)[0-9A-Za-z.-]*)?)/);
+  return m ? m[1] : null;
+}
+
 // ---------- 本地更新包校验 ----------
 // validateUpdatePackage(pkgPath, opts?) -> Promise<{
 //   ok, kind:'zip'|'dir'|null, version, currentVersion, isNewer, name,
@@ -268,10 +285,17 @@ async function validateUpdatePackage(pkgPath, opts = {}) {
     await walk(pkgPath, '');
     base.entryCount = names.length;
     const loc = locatePackageJson(names);
-    if (!loc) { errors.push('更新包目录里找不到 package.json'); return base; }
-    base.packageJsonPath = loc.pkgPath;
-    base.rootPrefix = loc.rootPrefix;
-    pkgJsonText = await fs.promises.readFile(path.join(pkgPath, loc.pkgPath), 'utf8');
+    if (!loc) {
+      const packed = locatePackagedApp(names);
+      if (!packed) { errors.push('更新包目录里找不到 package.json，也不是打包版程序目录'); return base; }
+      base.rootPrefix = packed.rootPrefix;
+      pkgJsonText = JSON.stringify({ name: DEFAULT_PACKAGE_NAME,
+        version: opts.expectedVersion || versionFromFileName(pkgPath) });
+    } else {
+      base.packageJsonPath = loc.pkgPath;
+      base.rootPrefix = loc.rootPrefix;
+      pkgJsonText = await fs.promises.readFile(path.join(pkgPath, loc.pkgPath), 'utf8');
+    }
     if (opts.expectedSha256) {
       warnings.push('目录形式的更新包无法做整包 SHA256 校验，已跳过（zip 包才支持）');
     }
@@ -294,16 +318,24 @@ async function validateUpdatePackage(pkgPath, opts = {}) {
       if (problem) errors.push(problem);
     }
     if (errors.length) return base;
-    const loc = locatePackageJson(entries.filter((e) => !e.isDir).map((e) => e.name));
-    if (!loc) { errors.push('更新包 zip 里找不到 package.json'); return base; }
-    base.packageJsonPath = loc.pkgPath;
-    base.rootPrefix = loc.rootPrefix;
-    const entry = entries.find((e) => e.name.replace(/\\/g, '/') === loc.pkgPath);
-    try {
-      pkgJsonText = readZipEntryData(buf, entry).toString('utf8');
-    } catch (e) {
-      errors.push(`读取更新包 package.json 失败：${e.message}`);
-      return base;
+    const fileNames = entries.filter((e) => !e.isDir).map((e) => e.name);
+    const loc = locatePackageJson(fileNames);
+    if (!loc) {
+      const packed = locatePackagedApp(fileNames);
+      if (!packed) { errors.push('更新包 zip 里找不到 package.json，也不是打包版程序包'); return base; }
+      base.rootPrefix = packed.rootPrefix;
+      pkgJsonText = JSON.stringify({ name: DEFAULT_PACKAGE_NAME,
+        version: opts.expectedVersion || versionFromFileName(pkgPath) });
+    } else {
+      base.packageJsonPath = loc.pkgPath;
+      base.rootPrefix = loc.rootPrefix;
+      const entry = entries.find((e) => e.name.replace(/\\/g, '/') === loc.pkgPath);
+      try {
+        pkgJsonText = readZipEntryData(buf, entry).toString('utf8');
+      } catch (e) {
+        errors.push(`读取更新包 package.json 失败：${e.message}`);
+        return base;
+      }
     }
   } else {
     errors.push('更新包必须是 .zip 文件或解压后的目录');

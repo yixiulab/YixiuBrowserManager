@@ -409,3 +409,28 @@ test('parseSha256Sums + downloadReleaseUpdate：下载并校验 SHA256', async (
   });
   await assert.rejects(() => downloadReleaseUpdate(check, tmpDir(), { fetchImpl: badFetch }), /SHA256 校验不符/);
 });
+
+test('打包版 zip（exe+app.asar，无 package.json）也能校验通过', async () => {
+  const dir = tmpDir();
+  const zipPath = path.join(dir, 'FingerprintBrowserManager-0.6.5-win-x64.zip');
+  fs.writeFileSync(zipPath, makeZip([
+    { name: '指纹浏览器管家.exe', data: 'MZ-fake' },
+    { name: 'resources/app.asar', data: 'asar-fake' },
+    { name: 'icon.ico', data: 'ico' },
+  ]));
+  const v = await validateUpdatePackage(zipPath, { currentVersion: '0.6.3' });
+  assert.equal(v.ok, true, v.errors.join(';'));
+  assert.equal(v.version, '0.6.5');
+  assert.equal(v.rootPrefix, '');
+  const applied = await applyLocalUpdate(zipPath, {
+    currentVersion: '0.6.3', installDir: path.join(dir, 'install'),
+    stagingDir: path.join(dir, 'staging'), platform: 'win32' });
+  assert.equal(applied.ok, true, applied.error);
+  assert.ok(fs.existsSync(path.join(applied.payloadRoot, '指纹浏览器管家.exe')));
+});
+test('build/update-package.json 版本与 package.json 同步（旧版更新器靠它认包）', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+  const upd = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'build', 'update-package.json'), 'utf8'));
+  assert.equal(upd.name, pkg.name);
+  assert.equal(upd.version, pkg.version);
+});

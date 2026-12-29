@@ -235,6 +235,7 @@ app.whenReady().then(() => {
     progress('staging');
     const applied = await updater.applyLocalUpdate(dl.zipPath, {
       currentVersion: app.getVersion(),
+      expectedVersion: dl.version,
       installDir: path.dirname(app.getPath('exe')),
     });
     if (!applied.ok) throw new Error(applied.error || '更新包准备失败');
