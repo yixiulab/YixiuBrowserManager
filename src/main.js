@@ -241,7 +241,8 @@ app.whenReady().then(() => {
     if (!applied.ok) throw new Error(applied.error || '更新包准备失败');
     progress('restarting');
     if (process.platform === 'win32') {
-      spawn('cmd.exe', ['/c', applied.scriptPath],
+      spawn('powershell.exe',
+        ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', applied.scriptPath],
         { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     } else {
       spawn('sh', [applied.scriptPath], { detached: true, stdio: 'ignore' }).unref();

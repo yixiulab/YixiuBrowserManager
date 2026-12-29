@@ -331,7 +331,7 @@ test('applyLocalUpdate：zip 解压到 staging + Windows 延迟脚本，安装�
   assert.equal(r.ok, true);
   assert.equal(r.version, '0.4.0');
   assert.equal(fs.readFileSync(path.join(r.payloadRoot, 'src', 'main.js'), 'utf8'), '// v0.4.0');
-  assert.ok(r.scriptPath.endsWith('apply-update.bat'));
+  assert.ok(r.scriptPath.endsWith('apply-update.ps1'));
   assert.ok(r.scriptContent.includes('robocopy'));
   assert.ok(r.scriptContent.includes('/XD data profiles'));
   assert.ok(r.steps.length >= 4);
@@ -371,9 +371,9 @@ test('buildReplaceScript：win32/posix 形态', () => {
     platform: 'win32', payloadRoot: 'C:\\staging\\app',
     installDir: 'C:\\Program Files\\BrowserManager', exeName: '浏览器管家.exe',
   });
-  assert.equal(win.fileName, 'apply-update.bat');
-  assert.ok(win.content.includes('tasklist'));
-  assert.ok(win.content.includes('start ""'));
+  assert.equal(win.fileName, 'apply-update.ps1');
+  assert.ok(win.content.includes('Get-Process'));
+  assert.ok(win.content.includes('Start-Process'));
   const sh = buildReplaceScript({
     platform: 'linux', payloadRoot: '/tmp/staging/app', installDir: '/opt/app',
   });
@@ -433,4 +433,14 @@ test('build/update-package.json 版本与 package.json 同步（旧版更新器�
   const upd = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'build', 'update-package.json'), 'utf8'));
   assert.equal(upd.name, pkg.name);
   assert.equal(upd.version, pkg.version);
+});
+
+test('Windows 替换脚本：PowerShell 隐藏运行、无 bat 乱码、自动重启自删', () => {
+  const win = buildReplaceScript({ platform: 'win32',
+    payloadRoot: 'C:\\staging', installDir: 'C:\\app', exeName: '指纹浏览器管家.exe' });
+  assert.equal(win.fileName, 'apply-update.ps1');
+  assert.ok(win.content.includes('Start-Process'));
+  assert.ok(win.content.includes('Remove-Item -LiteralPath $PSCommandPath'));
+  assert.ok(!win.content.includes('tasklist'));
+  assert.ok(!win.content.includes('@echo off'));
 });

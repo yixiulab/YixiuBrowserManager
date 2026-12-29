@@ -375,40 +375,36 @@ async function validateUpdatePackage(pkgPath, opts = {}) {
 function buildReplaceScript({ platform, payloadRoot, installDir, exeName, logPath } = {}) {
   const exe = exeName || DEFAULT_EXE_NAME;
   if (platform === 'win32') {
+    // PowerShell 脚本（UTF-8 BOM 写入，中文 exe 名不乱码），隐藏窗口运行：
+    // 不弹黑框、不需要用户关窗口，完成后自动重启新版并自删脚本。
     const log = logPath || path.win32.join(installDir, 'update-apply.log');
+    const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
     const content = [
-      '@echo off',
-      'rem 指纹浏览器管家更新替换脚本：由 updater 生成，程序退出后执行，勿手动提前运行',
-      'setlocal',
-      `set "PAYLOAD=${payloadRoot}"`,
-      `set "INSTALL=${installDir}"`,
-      `set "LOG=${log}"`,
-      'echo [%date% %time%] waiting for app exit... >> "%LOG%"',
-      'timeout /t 3 /nobreak >nul',
-      'rem 等旧进程完全退出（最多约 30 秒）',
-      'set /a TRIES=0',
-      ':waitloop',
-      `tasklist /FI "IMAGENAME eq ${exe}" 2>nul | find /I "${exe}" >nul`,
-      'if errorlevel 1 goto copy',
-      'set /a TRIES+=1',
-      'if %TRIES% GEQ 15 goto copy',
-      'timeout /t 2 /nobreak >nul',
-      'goto waitloop',
-      ':copy',
-      'echo [%date% %time%] copying update... >> "%LOG%"',
-      'robocopy "%PAYLOAD%" "%INSTALL%" /E /XD data profiles /R:3 /W:2 >> "%LOG%" 2>&1',
-      'if errorlevel 8 (',
-      '  echo [%date% %time%] UPDATE FAILED, see log >> "%LOG%"',
-      '  exit /b 1',
-      ')',
-      `del "%INSTALL%\\${LEGACY_EXE_NAME}" 2>nul`,
-      'echo [%date% %time%] update done, restarting... >> "%LOG%"',
-      `start "" "%INSTALL%\\${exe}"`,
-      'endlocal',
-      'del "%~f0"',
+      "$ErrorActionPreference = 'Continue'",
+      `$Payload = ${q(payloadRoot)}`,
+      `$Install = ${q(installDir)}`,
+      `$ExeName = ${q(exe)}`,
+      `$LegacyExe = ${q(LEGACY_EXE_NAME)}`,
+      `$Log = ${q(log)}`,
+      'function Write-Log($msg) { Add-Content -LiteralPath $Log -Value ("[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $msg) -Encoding UTF8 }',
+      'Write-Log "waiting for app exit..."',
+      'Start-Sleep -Seconds 3',
+      '$exePath = Join-Path $Install $ExeName',
+      'for ($i = 0; $i -lt 15; $i++) {',
+      '  $running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exePath }',
+      '  if (-not $running) { break }',
+      '  Start-Sleep -Seconds 2',
+      '}',
+      'Write-Log "copying update..."',
+      '& robocopy $Payload $Install /E /XD data profiles /R:3 /W:2 /NFL /NDL /NJH /NJS | Out-Null',
+      'if ($LASTEXITCODE -ge 8) { Write-Log "UPDATE FAILED robocopy exit $LASTEXITCODE"; exit 1 }',
+      'Remove-Item -LiteralPath (Join-Path $Install $LegacyExe) -Force -ErrorAction SilentlyContinue',
+      'Write-Log "update done, restarting..."',
+      'Start-Process -FilePath $exePath -WorkingDirectory $Install',
+      'Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue',
       '',
     ].join('\r\n');
-    return { fileName: 'apply-update.bat', content };
+    return { fileName: 'apply-update.ps1', content };
   }
   const log = logPath || path.posix.join(installDir, 'update-apply.log');
   const content = [
@@ -489,7 +485,8 @@ async function applyLocalUpdate(pkgPath, opts = {}) {
     platform, payloadRoot, installDir, exeName: opts.exeName,
   });
   const scriptPath = path.join(stagingDir, script.fileName);
-  await fs.promises.writeFile(scriptPath, script.content, 'utf8');
+  await fs.promises.writeFile(scriptPath,
+    script.fileName.endsWith('.ps1') ? '\ufeff' + script.content : script.content, 'utf8');
   if (platform !== 'win32') await fs.promises.chmod(scriptPath, 0o755).catch(() => {});
 
   const steps = [
