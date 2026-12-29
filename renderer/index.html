@@ -80,6 +80,8 @@
 <button type="button" class="btn ghost" id="btnUpdateCheck">检查更新</button>
 <button type="button" class="btn ghost" id="btnUpdateImport">导入本地更新包</button></div>
 <div class="hint" id="cftState"></div>
+<label>数据存放位置<input id="dataDirPath" readonly placeholder="读取中…"></label>
+<div class="dlg-btns"><button type="button" class="btn ghost" id="btnOpenDataDir">打开数据文件夹</button></div>
 </form>
 </main>
 <div id="batchBar" style="display:none">
@@ -128,6 +130,7 @@
 <label>分组<input name="group" placeholder="默认分组"></label>
 <label>启动网址<input name="startUrl" placeholder="about:blank"></label>
 <fieldset><legend>代理（留空 = 本地直连）</legend>
+<label>从代理池选择<select id="proxyPick"><option value="">手动填写 / 本地直连</option></select></label>
 <label>类型<select name="proxyType"><option value="http">HTTP</option>
 <option value="socks5">SOCKS5</option></select></label>
 <label>地址<input name="proxyHost" placeholder="代理 IP / 域名"></label>

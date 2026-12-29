@@ -37,6 +37,8 @@ contextBridge.exposeInMainWorld('api', {
   syncTargetTest: cfg => ipcRenderer.invoke('syncTarget:test', cfg),
   syncTargetApply: cfg => ipcRenderer.invoke('syncTarget:apply', cfg),
   appVersion: () => ipcRenderer.invoke('app:version'),
+  appDataDir: () => ipcRenderer.invoke('app:dataDir'),
+  appOpenDataDir: () => ipcRenderer.invoke('app:openDataDir'),
   updateCheck: () => ipcRenderer.invoke('update:check'),
   updateApplyOnline: () => ipcRenderer.invoke('update:applyOnline'),
   onUpdateProgress: fn => ipcRenderer.on('update:progress', (_e, data) => fn(data)),

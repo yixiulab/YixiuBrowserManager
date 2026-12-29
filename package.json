@@ -15,7 +15,7 @@
     "test": "node --test test/core.test.js test/quality.test.js test/sync-heal.test.js test/sync-heal-service.test.js test/i18n.test.js test/wiring.test.js test/proxy-bridge.test.js test/secret-cft.test.js test/sync-target-updater.test.js test/group-control.test.js test/ws-thumbnail.test.js test/stage6.test.js",
     "dist": "electron-builder --win zip"
   },
-  "version": "0.6.3",
+  "version": "0.6.4",
   "build": {
     "appId": "com.yixiu.browser-manager",
     "productName": "指纹浏览器管家",

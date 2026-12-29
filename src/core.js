@@ -196,8 +196,9 @@ class EnvStore {
       name: input.name || `ENV-${String(id).padStart(2, '0')}`,
       platform: input.platform || '',
       group: input.group || '默认分组',
-      proxy: normalizeProxy(input.proxy),
-      fingerprint: normalizeFingerprint(input.fingerprint, normalizeProxy(input.proxy)),
+      proxy: this.resolveProxyInput(input),
+      proxyId: input.proxyId ? +input.proxyId : null,
+      fingerprint: normalizeFingerprint(input.fingerprint, this.resolveProxyInput(input)),
       homeHostId: input.homeHostId || this.hostId,
       homeHostName: input.homeHostName || this.hostName,
       startUrl: input.startUrl || 'about:blank',
@@ -221,8 +222,9 @@ class EnvStore {
     for (const k of ['name', 'platform', 'group', 'startUrl']) {
       if (patch[k] !== undefined) env[k] = patch[k];
     }
-    if (patch.proxy !== undefined) {
-      env.proxy = normalizeProxy(patch.proxy);
+    if (patch.proxy !== undefined || patch.proxyId !== undefined) {
+      env.proxy = this.resolveProxyInput(patch);
+      env.proxyId = patch.proxyId ? +patch.proxyId : null;
       // 代理地区变了且未手动指定指纹时，自动重新对齐
       if (patch.fingerprint === undefined) env.fingerprint = normalizeFingerprint(null, env.proxy);
     }
@@ -287,6 +289,16 @@ class EnvStore {
   }
   // ---- 代理池 ----
   proxies() { return (this.data.proxies || []).slice(); }
+  // 环境保存时可只传 proxyId 引用代理池（密码不经界面往返）；手动填则传 proxy 对象
+  resolveProxyInput(input = {}) {
+    if (input.proxyId) {
+      const row = this.proxies().find(p => p.id === +input.proxyId);
+      if (!row) throw new Error(`代理池里没有编号 ${input.proxyId} 的代理`);
+      const { id, lastOk, lastMs, lastCheck, ...proxy } = row;
+      return normalizeProxy(proxy);
+    }
+    return normalizeProxy(input.proxy);
+  }
   addProxy(input = {}) {
     const proxy = normalizeProxy(input);
     if (!proxy) throw new Error('代理地址/端口必填');

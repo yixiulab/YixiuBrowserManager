@@ -145,7 +145,7 @@ app.whenReady().then(() => {
       code: r.code || null, pid: r.pid || null }));
   });
   ipcMain.handle('env:batchStop', (_e, ids) => manager.batchStop(ids));
-  ipcMain.handle('proxy:probe', (_e, proxy) => probeProxy(proxy));
+  ipcMain.handle('proxy:probe', (_e, proxy) => probeProxy(proxy && proxy.proxyId ? store.resolveProxyInput(proxy) : proxy));
   ipcMain.handle('proxy:exitCheck', wrap(async proxy => {
     const { dualSourceExitCheck } = require('./proxy-bridge');
     return dualSourceExitCheck(proxy);
@@ -209,6 +209,13 @@ app.whenReady().then(() => {
         ? 'SFTP 目标已记录；同步目录需先把 VPS 目录挂载/同步到本机路径再填入' : '' };
   }));
   ipcMain.handle('app:version', wrap(() => app.getVersion()));
+  ipcMain.handle('app:dataDir', wrap(() => dataDir));
+  ipcMain.handle('app:openDataDir', wrap(async () => {
+    const { shell } = require('electron');
+    const err = await shell.openPath(dataDir);
+    if (err) throw new Error(err);
+    return dataDir;
+  }));
   ipcMain.handle('update:check', wrap(() =>
     updater.checkGithubRelease(store.getSettings().updateRepo || 'yixiulab/YixiuBrowserManager', app.getVersion())));
   // 一键自动更新：查新版 -> 下载 Release 包 -> SHA256 校验 -> staging -> 替换脚本自动跑 -> 退出重启

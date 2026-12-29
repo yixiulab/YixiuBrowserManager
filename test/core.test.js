@@ -100,6 +100,20 @@ test('代理池增删/绑定环境', async () => {
   assert.equal(store.proxies().length, 0);
 });
 
+test('环境用 proxyId 引用代理池：创建/编辑都带上密码与地区', () => {
+  const { store } = tmpStore();
+  const p = store.addProxy({ type: 'http', host: 'p.example.io', port: 80,
+    region: '美国', username: 'u-1', password: 'secret' });
+  const e = store.create({ name: 'PICK-01', proxyId: p.id });
+  assert.equal(e.proxy.host, 'p.example.io');
+  assert.equal(e.proxy.password, 'secret');
+  assert.equal(e.proxyId, p.id);
+  const e2 = store.create({ name: 'PICK-02' });
+  store.update(e2.id, { proxyId: p.id });
+  assert.equal(store.get(e2.id).proxy.username, 'u-1');
+  assert.throws(() => store.create({ name: 'BAD', proxyId: 9999 }), /代理池里没有/);
+});
+
 const { fingerprintForRegion, parseProxyLines } = require('../src/core');
 
 test('主宿主机锚定：非主启动警告、force 放行', async () => {

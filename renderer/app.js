@@ -133,16 +133,40 @@ async function rowAction(b) {
 }
 
 function formProxy(f) {
+  const pick = $('#proxyPick');
+  if (pick && pick.value) return { proxyId: +pick.value };
   const host = f.proxyHost.value.trim();
   if (!host) return null;
   return { type: f.proxyType.value, host, port: +f.proxyPort.value,
     region: f.proxyRegion.value.trim(), username: f.proxyUser.value.trim(),
     password: f.proxyPass.value };
 }
+let proxyPoolCache = [];
+async function loadProxyPick(selectedId) {
+  const pick = $('#proxyPick');
+  if (!pick) return;
+  try { proxyPoolCache = await window.api.proxyList(); } catch { proxyPoolCache = []; }
+  pick.innerHTML = '<option value="">手动填写 / 本地直连</option>' + proxyPoolCache.map(p =>
+    `<option value="${p.id}">#${p.id} ${esc(p.type)} ${esc(p.host)}:${p.port}${p.region ? ' · ' + esc(p.region) : ''}</option>`).join('');
+  pick.value = selectedId ? String(selectedId) : '';
+}
+function applyProxyPick() {
+  const pick = $('#proxyPick');
+  const f = $('#envForm');
+  const row = proxyPoolCache.find(p => p.id === +pick.value);
+  if (!row) return;
+  f.proxyType.value = row.type; f.proxyHost.value = row.host;
+  f.proxyPort.value = row.port; f.proxyRegion.value = row.region || '';
+  f.proxyUser.value = row.username || '';
+  f.proxyPass.value = '';
+  f.proxyPass.placeholder = row.password ? '已保存密码，选中即用' : '';
+  $('#probeResult').textContent = `已选代理池 #${row.id}，保存即绑定`;
+}
 async function openDialog(id) {
   editingId = id || null;
   const f = $('#envForm');
   f.reset(); $('#probeResult').textContent = '';
+  f.proxyPass.placeholder = '';
   $('#dlgTitle').textContent = id ? '编辑环境' : '新建环境';
   if (id) {
     const r = await window.api.list({ pageSize: 500 });
@@ -169,7 +193,15 @@ async function openDialog(id) {
         f.proxyPort.value = e.proxy.port; f.proxyRegion.value = e.proxy.region || '';
         f.proxyUser.value = e.proxy.username || '';
       }
+      await loadProxyPick(null);
+      const matchId = e.proxyId || (e.proxy
+        ? (proxyPoolCache.find(p => p.host === e.proxy.host && +p.port === +e.proxy.port
+            && (p.username || '') === (e.proxy.username || '')) || {}).id
+        : null);
+      if (matchId) { $('#proxyPick').value = String(matchId); applyProxyPick(); }
     }
+  } else {
+    await loadProxyPick(null);
   }
   $('#drawer').style.display = 'block';
   $('#drawerMask').style.display = 'block';
@@ -198,7 +230,9 @@ $('#envForm').onsubmit = async ev => {
         userAgent: f.fpUA.value.trim() } : undefined;
   const input = { name: f.name.value.trim(), platform: f.platform.value.trim(),
     group: f.group.value.trim() || '默认分组',
-    startUrl: f.startUrl.value.trim() || 'about:blank', proxy: formProxy(f),
+    startUrl: f.startUrl.value.trim() || 'about:blank',
+    proxy: formProxy(f) && formProxy(f).proxyId ? undefined : formProxy(f),
+    proxyId: formProxy(f) && formProxy(f).proxyId ? formProxy(f).proxyId : null,
     fingerprint: fp, vaultEntryId: f.vaultEntryId.value.trim(),
     syncOrigins: f.syncOrigins.value.trim(),
     anchorExitIp: f.anchorExitIp.value.trim(), autoHeal: f.autoHeal.checked };
@@ -622,4 +656,25 @@ if ($('#btnThumbWall')) $('#btnThumbWall').onclick = async () => {
     await refreshThumbWall();
     thumbTimer = setInterval(refreshThumbWall, 5000); // 打开时每 5 秒刷新
   }
+};
+
+// 代理池下拉选择 + 手动改字段自动切回手动
+if ($('#proxyPick')) $('#proxyPick').onchange = applyProxyPick;
+for (const sel of ['proxyType','proxyHost','proxyPort','proxyRegion','proxyUser','proxyPass']) {
+  const el = document.querySelector(`#envForm [name="${sel}"]`);
+  if (el) el.addEventListener('input', () => {
+    const pick = $('#proxyPick');
+    if (pick && pick.value) { pick.value = ''; $('#probeResult').textContent = '已切回手动填写'; }
+  });
+}
+// 设置页数据位置
+async function refreshDataDir() {
+  const el = $('#dataDirPath');
+  if (!el || !window.api.appDataDir) return;
+  try { const r = await window.api.appDataDir(); if (r.ok) el.value = r.data; } catch {}
+}
+refreshDataDir();
+if ($('#btnOpenDataDir')) $('#btnOpenDataDir').onclick = async () => {
+  const r = await window.api.appOpenDataDir();
+  settingsMsg(r.ok ? `已打开：${r.data}` : `打开失败：${r.error}`);
 };
