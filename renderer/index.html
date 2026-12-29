@@ -140,8 +140,10 @@
 <label>密码<input name="proxyPass" type="password" autocomplete="new-password"></label>
 <button type="button" class="btn ghost" id="btnProbe">测试代理</button>
 <span id="probeResult"></span></fieldset>
-<fieldset><legend>指纹对齐（留空按代理地区自动）</legend>
-<label>时区<input name="fpTimezone" placeholder="如 America/New_York"></label>
+<fieldset><legend>指纹对齐（默认自动）</legend>
+<label>时区方式<select name="fpTimezoneMode"><option value="auto">自动（按代理 IP 确定，推荐）</option><option value="manual">手动填写</option></select></label>
+<label>时区<input name="fpTimezone" placeholder="自动模式不用填，启动时按代理 IP 定"></label>
+<div class="hint" id="tzDetected"></div>
 <label>语言<input name="fpLanguage" placeholder="如 en-US"></label>
 <label>窗口宽<input name="fpWidth" type="number" placeholder="1920"></label>
 <label>窗口高<input name="fpHeight" type="number" placeholder="1080"></label>

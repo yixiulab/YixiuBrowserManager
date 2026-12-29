@@ -516,7 +516,7 @@ function readResponse(sock, deadline) {
   });
 }
 
-async function fetchExitIp(upstream, endpointUrl, timeoutMs, opts) {
+async function fetchViaProxyText(upstream, endpointUrl, timeoutMs, opts = {}) {
   const u = new URL(endpointUrl);
   if (!['http:', 'https:'].includes(u.protocol)) throw new Error('出口检测端点只支持 http/https');
   const isHttps = u.protocol === 'https:';
@@ -563,13 +563,17 @@ async function fetchExitIp(upstream, endpointUrl, timeoutMs, opts) {
       const cl = head.match(/content-length:\s*(\d+)/i);
       if (cl) body = body.subarray(0, Number(cl[1]));
     }
-    const token = body.toString('utf8').trim().split(/\s+/)[0] || '';
-    const ip = canonicalIp(token);
-    if (!ip) throw new Error('出口检测响应不是 IP');
-    return ip;
+    return body.toString('utf8');
   } finally {
     if (sock) sock.destroy();
   }
+}
+async function fetchExitIp(upstream, endpointUrl, timeoutMs, opts) {
+  const text = await fetchViaProxyText(upstream, endpointUrl, timeoutMs, opts);
+  const token = text.trim().split(/\s+/)[0] || '';
+  const ip = canonicalIp(token);
+  if (!ip) throw new Error('出口检测响应不是 IP');
+  return ip;
 }
 
 /**
@@ -609,4 +613,20 @@ async function dualSourceExitCheck(proxy, opts = {}) {
   return { ok: consensus, ip: consensus ? sources[0].ip : null, sources, consensus };
 }
 
-module.exports = { createProxyBridge, dualSourceExitCheck, DEFAULT_EXIT_ENDPOINTS };
+// 经代理查出口 IP 地理信息（时区自动对齐用）：ip-api 返回 timezone/countryCode/query
+async function detectExitGeo(proxy, opts = {}) {
+  const timeoutMs = validTimeout(opts.timeoutMs, 8000);
+  const endpoint = opts.endpoint ||
+    'http://ip-api.com/json/?fields=status,query,country,countryCode,regionName,city,timezone';
+  const upstream = proxy ? normalizeProxy(proxy) : null;
+  const text = await fetchViaProxyText(upstream, endpoint, timeoutMs, opts);
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error('出口地理检测响应不是 JSON'); }
+  if (!data || data.status !== 'success' || !data.timezone) {
+    throw new Error(`出口地理检测失败：${(data && data.message) || '无时区'}`);
+  }
+  return { ip: data.query || null, country: data.country || '',
+    countryCode: data.countryCode || '', regionName: data.regionName || '',
+    city: data.city || '', timezone: data.timezone };
+}
+module.exports = { createProxyBridge, dualSourceExitCheck, detectExitGeo, DEFAULT_EXIT_ENDPOINTS };

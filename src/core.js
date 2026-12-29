@@ -49,8 +49,10 @@ function fingerprintForRegion(region) {
 }
 function normalizeFingerprint(fp, proxy) {
   const base = fingerprintForRegion(proxy && proxy.region);
-  if (!fp) return base;
+  if (!fp) return { ...base, timezoneMode: 'auto' };
   return {
+    // 时区默认自动：启动时按代理出口 IP 地理位置确定；手动模式才用填写值
+    timezoneMode: fp.timezoneMode === 'manual' ? 'manual' : 'auto',
     timezone: fp.timezone || base.timezone,
     language: fp.language || base.language,
     width: Number(fp.width) || base.width,
@@ -559,6 +561,19 @@ class BrowserManager {
         throw new Error(`代理探测失败 (${r.detail})，未启动`);
       }
     }
+    // 时区自动对齐：按代理出口 IP 实际地理位置定 时区/语言（手动模式跳过；检测失败不挡启动，用地区映射兜底）
+    if (env.proxy && normalizeFingerprint(env.fingerprint, env.proxy).timezoneMode === 'auto') {
+      try {
+        const { detectExitGeo } = require('./proxy-bridge');
+        const geo = await detectExitGeo(env.proxy);
+        const langProfile = REGION_PROFILES[geo.countryCode] || {};
+        env.fingerprint = { ...normalizeFingerprint(env.fingerprint, env.proxy),
+          timezone: geo.timezone,
+          language: (env.fingerprint && env.fingerprint.language) || langProfile.language || 'en-US' };
+        env.detectedExit = { ...geo, at: new Date().toISOString() };
+        this.store.save();
+      } catch { /* 兜底用地区映射时区 */ }
+    }
     // 双源出口检测 + 锚定 IP 漂移阻断（设了 anchorExitIp 才强制，Fail-Closed）
     if (env.proxy && env.anchorExitIp) {
       const { dualSourceExitCheck } = require('./proxy-bridge');
@@ -585,6 +600,16 @@ class BrowserManager {
         shell: process.platform === 'win32' && /\.(bat|cmd)$/i.test(this.chromePath),
         env: { ...process.env, TZ: fp.timezone } });
     this.procs.set(env.id, child);
+    // CDP 强制时区/语言覆盖（Windows 上 TZ 环境变量不一定生效，CDP 为准）
+    setTimeout(async () => {
+      try {
+        const { connectCDP } = require('./group-control');
+        const conn = await connectCDP(cdpPort, { envId: env.id, role: 'tz' });
+        await conn.send('Emulation.setTimezoneOverride', { timezoneId: fp.timezone });
+        await conn.send('Emulation.setLocaleOverride', { locale: fp.language });
+        if (conn.close) conn.close();
+      } catch { /* best effort */ }
+    }, 1500);
     env.lastOpened = new Date().toISOString();
     this.store.setStatus(env.id, 'running');
     child.on('exit', async () => {

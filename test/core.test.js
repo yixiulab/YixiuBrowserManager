@@ -183,3 +183,13 @@ test('代理批量导入：多格式解析/去重/错误行报告', () => {
   const r2 = store.importProxies(text);
   assert.equal(r2.added, 0); assert.equal(r2.skipped, 7);
 });
+
+test('时区默认自动模式，手动保留', () => {
+  const { store } = tmpStore();
+  const e = store.create({ name: 'TZ-AUTO', proxy: { type: 'http', host: '127.0.0.1', port: 8080, region: '美国' } });
+  assert.equal(e.fingerprint.timezoneMode, 'auto');
+  const e2 = store.create({ name: 'TZ-MANUAL',
+    fingerprint: { timezoneMode: 'manual', timezone: 'Asia/Tokyo' } });
+  assert.equal(e2.fingerprint.timezoneMode, 'manual');
+  assert.equal(e2.fingerprint.timezone, 'Asia/Tokyo');
+});

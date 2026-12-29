@@ -175,7 +175,12 @@ async function openDialog(id) {
       f.name.value = e.name; f.platform.value = e.platform;
       f.group.value = e.group; f.startUrl.value = e.startUrl;
       if (e.fingerprint) {
+        f.fpTimezoneMode.value = e.fingerprint.timezoneMode === 'manual' ? 'manual' : 'auto';
         f.fpTimezone.value = e.fingerprint.timezone || '';
+        f.fpTimezone.disabled = f.fpTimezoneMode.value === 'auto';
+        $('#tzDetected').textContent = e.detectedExit
+          ? `上次检测出口：${e.detectedExit.ip || ''} ${e.detectedExit.country || ''} ${e.detectedExit.city || ''} · 时区 ${e.detectedExit.timezone}`
+          : '';
         f.fpLanguage.value = e.fingerprint.language || '';
         f.fpWidth.value = e.fingerprint.width || '';
         f.fpHeight.value = e.fingerprint.height || '';
@@ -224,10 +229,11 @@ $('#btnProbe').onclick = async () => {
 $('#envForm').onsubmit = async ev => {
   ev.preventDefault();
   const f = ev.target;
-  const fp = (f.fpTimezone.value.trim() || f.fpLanguage.value.trim() || f.fpUA.value.trim())
-    ? { timezone: f.fpTimezone.value.trim(), language: f.fpLanguage.value.trim(),
-        width: +f.fpWidth.value || undefined, height: +f.fpHeight.value || undefined,
-        userAgent: f.fpUA.value.trim() } : undefined;
+  const fp = { timezoneMode: f.fpTimezoneMode.value,
+    timezone: f.fpTimezoneMode.value === 'manual' ? f.fpTimezone.value.trim() : '',
+    language: f.fpLanguage.value.trim(),
+    width: +f.fpWidth.value || undefined, height: +f.fpHeight.value || undefined,
+    userAgent: f.fpUA.value.trim() };
   const input = { name: f.name.value.trim(), platform: f.platform.value.trim(),
     group: f.group.value.trim() || '默认分组',
     startUrl: f.startUrl.value.trim() || 'about:blank',
@@ -677,4 +683,10 @@ refreshDataDir();
 if ($('#btnOpenDataDir')) $('#btnOpenDataDir').onclick = async () => {
   const r = await window.api.appOpenDataDir();
   settingsMsg(r.ok ? `已打开：${r.data}` : `打开失败：${r.error}`);
+};
+
+// 时区方式切换：自动禁用手动输入
+const tzModeSel = document.querySelector('#envForm [name="fpTimezoneMode"]');
+if (tzModeSel) tzModeSel.onchange = () => {
+  document.querySelector('#envForm [name="fpTimezone"]').disabled = tzModeSel.value === 'auto';
 };
