@@ -19,6 +19,12 @@ const ROWS = [
   ['app.logoSub', '管家', 'Browser Manager', 'Browser Manager'],
   ['app.sideFoot', '本机环境管理', 'Local environment management', 'Gestione ambienti locali'],
   ['app.sideFootSub', '一账号一独立浏览器', 'One account, one isolated browser', 'Un account, un browser isolato'],
+  ['update.available', '有新版 v{version}，点「立即更新」自动下载安装并重启', 'Update v{version} available — click Update now to download, install and restart', 'Aggiornamento v{version} disponibile — clicca Aggiorna ora per scaricare, installare e riavviare'],
+  ['update.now', '立即更新', 'Update now', 'Aggiorna ora'],
+  ['update.later', '稍后', 'Later', 'Più tardi'],
+  ['update.downloading', '正在下载更新… {percent}%', 'Downloading update… {percent}%', 'Download aggiornamento… {percent}%'],
+  ['update.applying', '正在安装并重启…', 'Installing and restarting…', 'Installazione e riavvio…'],
+  ['update.failed', '更新失败：{error}', 'Update failed: {error}', 'Aggiornamento fallito: {error}'],
   ['app.thisMachine', '本机：{name}', 'This machine: {name}', 'Questo computer: {name}'],
   ['app.moduleSoon', '「{module}」模块二期开发中，环境列表已可用', 'The "{module}" module is coming in phase 2; the environment list is ready', 'Il modulo "{module}" arriva nella fase 2; l\'elenco ambienti è già disponibile'],
 

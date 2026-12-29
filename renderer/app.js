@@ -300,9 +300,11 @@ window.api.settingsGet().then(st => {
   if (st && st.language && st.language !== LANG) applyLang(st.language);
 }).catch(() => {});
 applyLang(LANG);
-window.api.hostInfo().then(h => {
+window.api.hostInfo().then(async h => {
   hostInfo = h;
-  $('#sideFoot').innerHTML = `本机：${esc(h.hostName)}<br>一账号一独立浏览器`;
+  let ver = '';
+  try { const r = await window.api.appVersion(); if (r && r.ok) ver = `<br>v${esc(r.data)}`; } catch {}
+  $('#sideFoot').innerHTML = `本机：${esc(h.hostName)}<br>一账号一独立浏览器${ver}`;
 });
 $('#btnSetHome').onclick = async () => {
   if (!editingId || !hostInfo) return showMsg('先保存环境再锚定，或本机信息未就绪');
@@ -524,11 +526,49 @@ if ($('#btnCft')) $('#btnCft').onclick = async () => {
   settingsMsg(r.ok ? `浏览器已就绪：${r.data.executablePath}` : `下载失败：${r.error}`);
   refreshSettings();
 };
+async function checkUpdateBanner() {
+  try {
+    const r = await window.api.updateCheck();
+    if (r.ok && r.data && r.data.updateAvailable) {
+      $('#updateBannerText').textContent = T('update.available', { version: r.data.latestVersion });
+      $('#btnUpdateNow').textContent = T('update.now');
+      $('#btnUpdateLater').textContent = T('update.later');
+      $('#updateBanner').style.display = 'flex';
+      return r.data;
+    }
+  } catch {}
+  return null;
+}
+if ($('#btnUpdateLater')) $('#btnUpdateLater').onclick = () => { $('#updateBanner').style.display = 'none'; };
+if ($('#btnUpdateNow')) $('#btnUpdateNow').onclick = async () => {
+  const btn = $('#btnUpdateNow');
+  btn.disabled = true;
+  $('#updateBannerText').textContent = T('update.downloading', { percent: 0 });
+  const r = await window.api.updateApplyOnline();
+  if (!r.ok) {
+    btn.disabled = false;
+    $('#updateBannerText').textContent = T('update.failed', { error: r.error });
+  } else if (r.data && r.data.upToDate) {
+    $('#updateBanner').style.display = 'none';
+  } else {
+    $('#updateBannerText').textContent = T('update.applying');
+  }
+};
+if (window.api.onUpdateProgress) window.api.onUpdateProgress(p => {
+  if (p.stage === 'downloading') {
+    $('#updateBanner').style.display = 'flex';
+    $('#updateBannerText').textContent = T('update.downloading', { percent: p.percent ?? 0 });
+  } else if (p.stage === 'staging' || p.stage === 'restarting') {
+    $('#updateBannerText').textContent = T('update.applying');
+  }
+});
+setTimeout(checkUpdateBanner, 1500); // 启动自动检查更新
 if ($('#btnUpdateCheck')) $('#btnUpdateCheck').onclick = async () => {
   const r = await window.api.updateCheck();
   settingsMsg(r.ok ? (r.data.skipped ? '未配置更新仓库，跳过 GitHub 检查，可导入本地更新包'
-    : r.data.updateAvailable ? `有新版 ${r.data.latestVersion}` : '已是最新版')
+    : r.data.updateAvailable ? `有新版 ${r.data.latestVersion}，点顶部横幅「立即更新」` : '已是最新版')
     : `检查失败：${r.error}`);
+  if (r.ok && r.data && r.data.updateAvailable) checkUpdateBanner();
 };
 if ($('#btnUpdateImport')) $('#btnUpdateImport').onclick = async () => {
   const r = await window.api.updateImportLocal();

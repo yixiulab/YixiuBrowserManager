@@ -112,6 +112,7 @@ async function checkGithubRelease(repo, currentVersion, fetchImpl) {
   const assets = Array.isArray(data.assets) ? data.assets : [];
   const zipAssets = assets.filter((a) => a && /\.zip$/i.test(a.name || ''));
   const picked = zipAssets.find((a) => /win/i.test(a.name)) || zipAssets[0] || null;
+  const sums = assets.find((a) => a && /^SHA256SUMS(\.txt)?$/i.test(a.name || '')) || null;
   return {
     ok: true, skipped: false,
     updateAvailable: isNewer(latestVersion, currentVersion),
@@ -123,6 +124,10 @@ async function checkGithubRelease(repo, currentVersion, fetchImpl) {
     asset: picked ? {
       name: picked.name, size: picked.size ?? null,
       downloadUrl: picked.browser_download_url || null,
+    } : null,
+    checksumAsset: sums ? {
+      name: sums.name, size: sums.size ?? null,
+      downloadUrl: sums.browser_download_url || null,
     } : null,
   };
 }
@@ -470,6 +475,58 @@ async function applyLocalUpdate(pkgPath, opts = {}) {
   };
 }
 
+
+// ---------- 在线下载更新包（GitHub Release 资产 + SHA256 校验） ----------
+// parseSha256Sums(text, fileName) -> 期望 sha256（小写）或 null
+function parseSha256Sums(text, fileName) {
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const m = line.trim().match(/^([0-9a-fA-F]{64})\s+\*?(.+)$/);
+    if (m && (!fileName || m[2].trim() === fileName)) return m[1].toLowerCase();
+  }
+  return null;
+}
+async function fetchBuffer(url, fetchImpl, onProgress) {
+  const doFetch = fetchImpl || (typeof fetch === 'function' ? fetch : null);
+  if (!doFetch) throw new Error('当前环境没有 fetch，无法下载更新');
+  const resp = await doFetch(url, { headers: { 'User-Agent': 'fingerprint-browser-manager-updater' } });
+  if (!resp || !resp.ok) throw new Error(`下载失败（HTTP ${resp ? resp.status : '?'}）：${url}`);
+  const total = Number(resp.headers && resp.headers.get && resp.headers.get('content-length')) || 0;
+  if (resp.body && typeof resp.body.getReader === 'function') {
+    const reader = resp.body.getReader();
+    const chunks = []; let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(Buffer.from(value)); got += value.length;
+      if (onProgress) onProgress({ got, total, percent: total ? Math.round(got / total * 100) : null });
+    }
+    return Buffer.concat(chunks);
+  }
+  return Buffer.from(await resp.arrayBuffer());
+}
+// downloadReleaseUpdate(check, destDir, opts?) -> { zipPath, sha256, expectedSha256, version }
+// check 为 checkGithubRelease 返回值；有 SHA256SUMS 资产时强制校验，不符抛错且不留包。
+async function downloadReleaseUpdate(check, destDir, opts = {}) {
+  if (!check || !check.asset || !check.asset.downloadUrl) {
+    throw new Error('最新 Release 没有可下载的 Windows 更新包');
+  }
+  await fs.promises.mkdir(destDir, { recursive: true });
+  const zipPath = path.join(destDir, check.asset.name);
+  const buf = await fetchBuffer(check.asset.downloadUrl, opts.fetchImpl, opts.onProgress);
+  const sha256 = sha256Buffer(buf);
+  let expectedSha256 = null;
+  if (check.checksumAsset && check.checksumAsset.downloadUrl) {
+    const sumsText = (await fetchBuffer(check.checksumAsset.downloadUrl, opts.fetchImpl)).toString('utf8');
+    expectedSha256 = parseSha256Sums(sumsText, check.asset.name);
+    if (!expectedSha256) throw new Error('SHA256SUMS 里找不到更新包的校验值，拒绝安装');
+    if (expectedSha256 !== sha256) {
+      throw new Error(`更新包 SHA256 校验不符（期望 ${expectedSha256.slice(0, 12)}…，实际 ${sha256.slice(0, 12)}…），拒绝安装`);
+    }
+  }
+  await fs.promises.writeFile(zipPath, buf);
+  return { zipPath, sha256, expectedSha256, version: check.latestVersion };
+}
+
 module.exports = {
   parseVersion,
   compareVersions,
@@ -483,4 +540,6 @@ module.exports = {
   DEFAULT_PACKAGE_NAME,
   DEFAULT_EXE_NAME,
   LEGACY_EXE_NAME,
+  parseSha256Sums,
+  downloadReleaseUpdate,
 };

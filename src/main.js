@@ -9,6 +9,7 @@ const cft = require('./cft-manager');
 const syncTarget = require('./sync-target');
 const updater = require('./updater');
 const { GroupController } = require('./group-control');
+const { spawn, execFile } = require('child_process');
 const { captureThumbnails } = require('./thumbnail');
 
 let store, manager, win, syncHeal, dataDir, groupCtl = null;
@@ -65,6 +66,29 @@ function makeSyncHeal() {
     },
   });
 }
+
+// Windows 桌面快捷方式自愈：指向当前 exe + 包内彩色 icon.ico，清旧名快捷方式。失败不挡启动。
+function ensureDesktopShortcut() {
+  if (process.platform !== 'win32' || !app.isPackaged) return;
+  const exe = app.getPath('exe');
+  const dir = path.dirname(exe);
+  const ico = path.join(dir, 'icon.ico');
+  const ps = [
+    "$desktop=[Environment]::GetFolderPath('Desktop')",
+    "$ws=New-Object -ComObject WScript.Shell",
+    `$lnk=$ws.CreateShortcut((Join-Path $desktop '指纹浏览器管家.lnk'))`,
+    `$lnk.TargetPath='${exe.replace(/'/g, "''")}'`,
+    `$lnk.WorkingDirectory='${dir.replace(/'/g, "''")}'`,
+    fs.existsSync(ico) ? `$lnk.IconLocation='${ico.replace(/'/g, "''")},0'` : '',
+    "$lnk.Description='指纹浏览器管家'",
+    '$lnk.Save()',
+    "Remove-Item -LiteralPath (Join-Path $desktop '浏览器管家.lnk') -Force -ErrorAction SilentlyContinue",
+  ].filter(Boolean).join('; ');
+  const encoded = Buffer.from(ps, 'utf16le').toString('base64');
+  execFile('powershell.exe', ['-NoProfile', '-EncodedCommand', encoded],
+    { windowsHide: true, timeout: 20000 }, () => {});
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1400, height: 880, minWidth: 1000, minHeight: 640,
@@ -88,6 +112,7 @@ app.whenReady().then(() => {
     (cftInstalled.installed ? cftInstalled.executablePath : undefined) });
   loadPassphrase();
   syncHeal = makeSyncHeal();
+  ensureDesktopShortcut();
   ipcMain.handle('env:list', (_e, opts) => {
     const r = store.list(opts || {});
     return { ...r, rows: r.rows.map(publicEnv), stats: store.stats(), groups: store.groups() };
@@ -183,8 +208,39 @@ app.whenReady().then(() => {
       note: cfg.type === 'vps-sftp'
         ? 'SFTP 目标已记录；同步目录需先把 VPS 目录挂载/同步到本机路径再填入' : '' };
   }));
+  ipcMain.handle('app:version', wrap(() => app.getVersion()));
   ipcMain.handle('update:check', wrap(() =>
     updater.checkGithubRelease(store.getSettings().updateRepo || 'yixiulab/YixiuBrowserManager', app.getVersion())));
+  // 一键自动更新：查新版 -> 下载 Release 包 -> SHA256 校验 -> staging -> 替换脚本自动跑 -> 退出重启
+  ipcMain.handle('update:applyOnline', wrap(async () => {
+    const progress = (stage, percent) => {
+      if (win && !win.isDestroyed()) win.webContents.send('update:progress', { stage, percent });
+    };
+    progress('checking');
+    const check = await updater.checkGithubRelease(
+      store.getSettings().updateRepo || 'yixiulab/YixiuBrowserManager', app.getVersion());
+    if (!check.ok) throw new Error(check.error || '检查更新失败');
+    if (!check.updateAvailable) return { upToDate: true, version: app.getVersion() };
+    progress('downloading', 0);
+    const dl = await updater.downloadReleaseUpdate(check, path.join(dataDir, 'update-download'), {
+      onProgress: p => progress('downloading', p.percent),
+    });
+    progress('staging');
+    const applied = await updater.applyLocalUpdate(dl.zipPath, {
+      currentVersion: app.getVersion(),
+      installDir: path.dirname(app.getPath('exe')),
+    });
+    if (!applied.ok) throw new Error(applied.error || '更新包准备失败');
+    progress('restarting');
+    if (process.platform === 'win32') {
+      spawn('cmd.exe', ['/c', applied.scriptPath],
+        { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    } else {
+      spawn('sh', [applied.scriptPath], { detached: true, stdio: 'ignore' }).unref();
+    }
+    setTimeout(() => app.quit(), 800);
+    return { applying: true, version: dl.version };
+  }));
   ipcMain.handle('update:importLocal', wrap(async pkgPath => {
     const { dialog } = require('electron');
     let target = pkgPath;
@@ -196,8 +252,7 @@ app.whenReady().then(() => {
     }
     return updater.applyLocalUpdate(target, {
       currentVersion: app.getVersion(),
-      installDir: path.dirname(app.getPath('exe')),
-      stagingDir: path.join(dataDir, 'update-staging') });
+      installDir: path.dirname(app.getPath('exe')) });
   }));
   ipcMain.handle('group:start', wrap(async (masterId, followerIds, rhythm) => {
     const mp = manager.cdpPortFor(masterId);

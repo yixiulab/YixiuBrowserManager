@@ -63,7 +63,7 @@ npm test           # 核心逻辑测试（环境/代理探测/平铺/启停）
 - v0.4.0：代理账密 safeStorage 加密落盘（明文 store 自动迁移，CLI 无 safeStorage 时本机密钥文件 AES-256-GCM）
 - CfT 托管下载锁定版 159.0.8154.112 + SHA256 记录/校验，设置页一键下载，启动优先托管版
 - 同步目标预设：本机/NAS 共享/执行机 VPS SFTP（不存密码、不直连生产），设置页连通测试+一键应用
-- 自动更新：GitHub Release 检查（默认仓库 yixiulab/YixiuBrowserManager）+ 本地更新包导入校验/staging/延迟替换脚本
+- 自动更新：启动自动检查 GitHub Release，有新版顶部横幅一键「立即更新」→ 自动下载 + SHA256 校验 + 替换重启（保留 data）；本地更新包导入保留
 - 群控同步 v1.1 原型：主窗点击/键盘/滚动/文本镜像子窗（CDP 转发、坐标缩放、随机延迟、失败隔离），窗口页一键启动
 
 - v0.5.0：内置 RFC6455 WebSocket 客户端（`src/ws-client.js`，零依赖），群控与
@@ -84,3 +84,5 @@ npm test           # 核心逻辑测试（环境/代理探测/平铺/启停）
   默认检查该仓库 Release（设置页可改 updateRepo）。仓库已转公开，未登录即可检查更新与下载 Release。
 - 出包：`npm run dist`（electron-builder win zip，未签名，SmartScreen
   首次运行需手动放行）。
+
+- v0.6.3：一键自动更新（启动自动检查、横幅提示、下载校验替换重启一条龙）+ 桌面快捷方式自愈 + 左下角显示版本号

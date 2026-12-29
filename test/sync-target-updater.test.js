@@ -12,6 +12,7 @@ const {
 const {
   parseVersion, compareVersions, isNewer, checkGithubRelease,
   validateUpdatePackage, applyLocalUpdate, buildReplaceScript, sha256Buffer,
+  parseSha256Sums, downloadReleaseUpdate,
 } = require('../src/updater');
 
 function tmpDir() {
@@ -378,4 +379,33 @@ test('buildReplaceScript：win32/posix 形态', () => {
   });
   assert.equal(sh.fileName, 'apply-update.sh');
   assert.ok(sh.content.startsWith('#!/bin/sh'));
+});
+
+test('parseSha256Sums + downloadReleaseUpdate：下载并校验 SHA256', async () => {
+  const zipBuf = Buffer.from('fake-zip-bytes');
+  const sha = sha256Buffer(zipBuf);
+  assert.equal(parseSha256Sums(`${sha}  FingerprintBrowserManager-0.6.3-win-x64.zip\n`,
+    'FingerprintBrowserManager-0.6.3-win-x64.zip'), sha);
+  assert.equal(parseSha256Sums('garbage', 'x.zip'), null);
+  const check = { latestVersion: '0.6.3',
+    asset: { name: 'FingerprintBrowserManager-0.6.3-win-x64.zip', downloadUrl: 'https://example.com/z.zip' },
+    checksumAsset: { name: 'SHA256SUMS.txt', downloadUrl: 'https://example.com/SHA256SUMS.txt' } };
+  const fetchImpl = async url => ({
+    ok: true, status: 200, headers: { get: () => null },
+    arrayBuffer: async () => (url.endsWith('SHA256SUMS.txt')
+      ? Buffer.from(`${sha}  FingerprintBrowserManager-0.6.3-win-x64.zip\n`)
+      : zipBuf),
+  });
+  const dir = tmpDir();
+  const dl = await downloadReleaseUpdate(check, dir, { fetchImpl });
+  assert.equal(dl.sha256, sha);
+  assert.equal(fs.readFileSync(dl.zipPath).toString(), 'fake-zip-bytes');
+  // 校验不符拒绝且不留包
+  const badFetch = async url => ({
+    ok: true, status: 200, headers: { get: () => null },
+    arrayBuffer: async () => (url.endsWith('SHA256SUMS.txt')
+      ? Buffer.from(`${'0'.repeat(64)}  FingerprintBrowserManager-0.6.3-win-x64.zip\n`)
+      : zipBuf),
+  });
+  await assert.rejects(() => downloadReleaseUpdate(check, tmpDir(), { fetchImpl: badFetch }), /SHA256 校验不符/);
 });
