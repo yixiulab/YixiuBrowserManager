@@ -140,15 +140,18 @@ async function defaultConnect(port, { timeoutMs = 10000 } = {}) {
   if (!page) {
     throw fail('NO_PAGE_TARGET', `CDP 端口 ${port} 没有可连接的页面 target`);
   }
-  const ws = createWebSocket(page.webSocketDebuggerUrl, { timeoutMs });
+  return connectWsUrl(page.webSocketDebuggerUrl, { timeoutMs });
+}
+async function connectWsUrl(wsUrl, { timeoutMs = 10000 } = {}) {
+  const ws = createWebSocket(wsUrl, { timeoutMs });
   await new Promise((resolve, reject) => {
     const timer = setTimeout(
-      () => reject(fail('CDP_CONNECT_FAILED', `CDP WebSocket 连接超时：${port}`)),
+      () => reject(fail('CDP_CONNECT_FAILED', `CDP WebSocket 连接超时：${wsUrl}`)),
       timeoutMs);
     ws.onopen = () => { clearTimeout(timer); resolve(); };
     ws.onerror = () => {
       clearTimeout(timer);
-      reject(fail('CDP_CONNECT_FAILED', `CDP WebSocket 连接失败：${port}`));
+      reject(fail('CDP_CONNECT_FAILED', `CDP WebSocket 连接失败：${wsUrl}`));
     };
   });
   let id = 0;
@@ -640,6 +643,7 @@ module.exports = {
   GroupController,
   defaultConnect,
   connectCDP: defaultConnect,
+  connectWsUrl,
   injectCaptureScript,
   captureScript: injectCaptureScript,
   BINDING_NAME,

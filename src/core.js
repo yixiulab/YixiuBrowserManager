@@ -214,6 +214,16 @@ class EnvStore {
       createdAt: new Date().toISOString(),
     };
     fs.mkdirSync(env.profileDir, { recursive: true });
+    // WebRTC 防泄漏双保险：启动参数 + Profile 偏好（仅参数时用户实测仍泄漏真实 IP）
+    try {
+      const prefDir = path.join(env.profileDir, 'Default');
+      fs.mkdirSync(prefDir, { recursive: true });
+      const prefFile = path.join(prefDir, 'Preferences');
+      let prefs = {};
+      try { prefs = JSON.parse(fs.readFileSync(prefFile, 'utf8')); } catch {}
+      prefs.webrtc = { ...(prefs.webrtc || {}), ip_handling_policy: 'disable_non_proxied_udp' };
+      fs.writeFileSync(prefFile, JSON.stringify(prefs));
+    } catch { /* 偏好写失败不挡启动，启动参数仍在 */ }
     this.data.envs.push(env);
     this.save();
     return env;
@@ -600,16 +610,9 @@ class BrowserManager {
         shell: process.platform === 'win32' && /\.(bat|cmd)$/i.test(this.chromePath),
         env: { ...process.env, TZ: fp.timezone } });
     this.procs.set(env.id, child);
-    // CDP 强制时区/语言覆盖（Windows 上 TZ 环境变量不一定生效，CDP 为准）
-    setTimeout(async () => {
-      try {
-        const { connectCDP } = require('./group-control');
-        const conn = await connectCDP(cdpPort, { envId: env.id, role: 'tz' });
-        await conn.send('Emulation.setTimezoneOverride', { timezoneId: fp.timezone });
-        await conn.send('Emulation.setLocaleOverride', { locale: fp.language });
-        if (conn.close) conn.close();
-      } catch { /* best effort */ }
-    }, 1500);
+    // CDP 强制时区/语言覆盖：每个页面 target 都要单独覆盖且连接不能断，
+    // 只覆盖第一个页面时新标签页仍是系统时区（用户实测 Europe/Rome）。
+    this.startTzKeeper(env.id, cdpPort, fp);
     env.lastOpened = new Date().toISOString();
     this.store.setStatus(env.id, 'running');
     child.on('exit', async () => {
@@ -630,7 +633,48 @@ class BrowserManager {
     });
     return { env, pid: child.pid };
   }
+  startTzKeeper(envId, cdpPort, fp) {
+    this.stopTzKeeper(envId);
+    const applied = new Map();
+    const tick = async () => {
+      try {
+        const res = await fetch(`http://127.0.0.1:${cdpPort}/json`);
+        const targets = await res.json();
+        const { connectWsUrl } = require('./group-control');
+        for (const t of targets) {
+          if (t.type !== 'page' || !t.webSocketDebuggerUrl || applied.has(t.id)) continue;
+          applied.set(t.id, null);
+          try {
+            const conn = await connectWsUrl(t.webSocketDebuggerUrl, { timeoutMs: 5000 });
+            await conn.send('Emulation.setTimezoneOverride', { timezoneId: fp.timezone });
+            await conn.send('Emulation.setLocaleOverride', { locale: fp.language });
+            applied.set(t.id, conn);
+          } catch { applied.delete(t.id); }
+        }
+        for (const [tid, conn] of applied) {
+          if (!targets.some(t => t.id === tid)) {
+            if (conn && conn.close) conn.close();
+            applied.delete(tid);
+          }
+        }
+      } catch { /* Chrome 未就绪/已退出，下轮再试 */ }
+    };
+    const timer = setInterval(tick, 2000);
+    if (timer.unref) timer.unref();
+    this.tzKeepers = this.tzKeepers || new Map();
+    this.tzKeepers.set(envId, { timer, applied });
+    setTimeout(tick, 1200);
+  }
+  stopTzKeeper(envId) {
+    if (!this.tzKeepers) return;
+    const k = this.tzKeepers.get(envId);
+    if (!k) return;
+    clearInterval(k.timer);
+    for (const conn of k.applied.values()) if (conn && conn.close) conn.close();
+    this.tzKeepers.delete(envId);
+  }
   async stop(id) {
+    this.stopTzKeeper(id);
     const env = this.store.get(id);
     if (!env) return false;
     const child = this.procs.get(env.id);
